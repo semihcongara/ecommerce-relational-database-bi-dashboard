@@ -160,6 +160,10 @@ The Power BI report contains three pages:
 
 ### Screenshots
 
+**Executive Overview**
+
+![Executive Overview](reports/Screenshots/01_Overview_ss.png)
+
 **Delivery & Operations**
 
 ![Delivery & Operations](reports/Screenshots/02_Delivery&Operations_ss.png)
