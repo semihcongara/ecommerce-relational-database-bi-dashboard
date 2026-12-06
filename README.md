@@ -19,10 +19,10 @@ The project transforms raw transactional data into actionable business insights 
 | Technology | Purpose |
 |---|---|
 | PostgreSQL | Relational database management |
-| SQL | Data querying, aggregation, and business analysis |
+| SQL | Data loading, validation, querying, and business analysis |
 | Power BI | Interactive dashboards and reporting |
 | DAX | KPI calculations |
-| Python | Exploratory data analysis |
+| Python | Exploratory data analysis and metric validation |
 | Pandas | Data manipulation and analysis |
 | NumPy | Numerical analysis |
 | Matplotlib | Data visualization |
@@ -45,6 +45,19 @@ Nine relational tables were imported into PostgreSQL:
 
 The database contains 1,550,922 records across the nine tables.
 
+## Data Loading & Quality Checks
+
+| Script | Purpose |
+|---|---|
+| `01_database_check.sql` | Confirm the database connection and list existing tables |
+| `02_create_tables.sql` | Create the nine tables |
+| `03_import_csv.sql` | Load the raw CSV files from `data/raw/` |
+| `04_data_validation.sql` | Compare loaded row counts with the source files (1,550,922 in total) |
+| `05_data_quality_checks.sql` | Check missing timestamps, timestamps in the wrong order, orders without items or payments, and out-of-range values |
+| `06_review_duplicate_analysis.sql` | Investigate duplicated review IDs |
+| `07`–`09` | Check key candidates for nulls and duplicates, then add primary keys |
+| `10`–`11` | Check for orphan records, then add foreign keys |
+
 ## Database Design
 
 The PostgreSQL database includes primary key and foreign key constraints to maintain relational integrity.
@@ -58,7 +71,9 @@ Key relationships include:
 - Order Payments → Orders
 - Order Reviews → Orders
 
-Composite primary keys were used where individual columns were not unique.
+Composite primary keys were used where individual columns were not unique, such as `(review_id, order_id)` in order reviews.
+
+Products → Product Category Translation has no foreign key, because some product categories have no English translation (found in `10_foreign_key_precheck.sql`). The category analysis falls back to the Portuguese name for these.
 
 ## SQL Analysis
 
@@ -75,7 +90,7 @@ SQL analyses included:
 
 Techniques used:
 
-`JOIN`, `LEFT JOIN`, `GROUP BY`, `HAVING`, `CTE`, `CASE WHEN`, aggregate functions and window functions where applicable.
+`JOIN`, `LEFT JOIN`, `GROUP BY`, `HAVING`, `CTE`, `CASE WHEN`, `FILTER`, `PERCENTILE_CONT`, aggregate functions and window functions.
 
 ## Key Findings
 
@@ -89,6 +104,7 @@ Techniques used:
 
 - 96,478 orders reached delivered status.
 - The cancellation rate was approximately 0.63%.
+- 7,826 delivered orders arrived after the estimated delivery date, a late delivery rate of 8.11%.
 - Carrier-to-customer delivery was the longest operational stage, averaging 9.33 days.
 
 ### Regional Performance
@@ -108,14 +124,12 @@ The delivery stages showed different levels of variability:
 
 ## Python EDA
 
-Python was used to:
+The notebook `notebooks/operational_eda.ipynb` was used to:
 
-- Inspect dataset structure and data types.
-- Examine missing values and duplicate records.
-- Calculate descriptive statistics.
-- Evaluate operational process variability.
+- Load the orders table and convert the lifecycle timestamps.
+- Calculate the duration of each delivery stage: mean, median, standard deviation, P90, maximum, and orders over 30 days.
+- Independently validate the SQL stage averages.
 - Visualize delivery time distributions using boxplots.
-- Independently validate SQL-derived operational metrics.
 
 The three operational stage averages matched the corresponding SQL results when rounded to two decimal places.
 
@@ -144,21 +158,39 @@ The Power BI report contains three pages:
    - Payment method distribution
    - Customer review distribution
 
+### Screenshots
+
+**Delivery & Operations**
+
+![Delivery & Operations](reports/Screenshots/02_Delivery&Operations_ss.png)
+
+**Product & Customer Analysis**
+
+![Product & Customer Analysis](reports/Screenshots/03_Product&CustomerAnalysis_ss.png)
+
+**Data model**
+
+![Data model relationships](reports/Screenshots/Relationships.png)
+
+## How to Run
+
+1. Download the Olist dataset from Kaggle and place the nine CSV files in `data/raw/`.
+2. Run the scripts in `sql/` in numerical order against an empty PostgreSQL database.
+3. Open `notebooks/operational_eda.ipynb` and run all cells.
+4. Open `reports/eCommerce Dashboard.pbix` in Power BI Desktop and point the data source to your database.
+
 ## Repository Structure
 
 ```text
-ecommerce_project/
+ecommerce-relational-database-bi-dashboard/
 │
-├── .vscode/
-├── data/
-│   └── raw/
-├── sql/
-├── scripts/
+├── sql/                         # 01–19: setup, loading, validation, keys and analyses
 ├── notebooks/
 │   └── operational_eda.ipynb
 ├── reports/
-│   ├── ecommerce_analytics_dashboard.pbix
-│   └── screenshots/
+│   ├── eCommerce Dashboard.pbix
+│   └── Screenshots/
+├── data/raw/                    # Olist CSV files (not included, see How to Run)
 └── README.md
 ```
 
